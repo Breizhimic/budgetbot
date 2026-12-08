@@ -1,0 +1,26 @@
+# Donnees financieres : ne JAMAIS versionner
+# budgetbot.db* couvre aussi -wal, -shm et les copies .avant-reinitialisation
+data/budgetbot.db*
+data/incoming/*
+data/reports/*
+data/models/*
+data/logs/
+# Profils des autres personnes : leurs bases, releves et rapports
+profils/
+!data/incoming/.gitkeep
+!data/reports/.gitkeep
+!data/models/.gitkeep
+*.csv
+!exemple_*.csv
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Paquets a transmettre (outils/creer_paquet.py) : Python complet, inutile a versionner
+dist/
+.env
+.claude/
+*.log
+logs/

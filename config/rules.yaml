@@ -1,0 +1,217 @@
+# ============================================================================
+#  BudgetBot - règles de catégorisation par mots-clés
+# ============================================================================
+#
+#  Ordre d'évaluation du moteur (le premier qui répond gagne) :
+#    1. règles APPRISES     -> tes corrections passées (base SQLite, prioritaires)
+#    2. règles ci-dessous   -> par priorité décroissante
+#    3. classifieur ML      -> si activé et assez d'historique validé
+#    4. "a_classer"         -> passe en revue manuelle
+#
+#  Champs d'une règle :
+#    nom          : identifiant libre (apparaît dans les logs et l'interface)
+#    categorie    : doit exister dans config.yaml > categories
+#    priorite     : entier, la plus haute gagne en cas de conflit
+#    mots_cles    : sous-chaînes cherchées dans le libellé NORMALISÉ
+#                   (MAJUSCULES, accents retirés, espaces compressés)
+#    regex        : expressions régulières Python sur ce même libellé normalisé
+#    sens         : debit | credit | tous   (filtre sur le signe du montant)
+#    min_montant  : montant absolu minimum pour que la règle s'applique
+#    max_montant  : montant absolu maximum
+#
+#  Ajouter une catégorie = 2 lignes dans config.yaml (categories + budgets)
+#  et un bloc ici. Exemple commenté tout en bas.
+# ============================================================================
+
+regles:
+
+  # -- REVENUS ---------------------------------------------------------------
+  - nom: revenus
+    categorie: revenus
+    priorite: 100
+    sens: credit
+    mots_cles: ["SALAIRE", "REMUNERATION", "TRAITEMENT", "PAIE ", "PAYE ",
+                "POLE EMPLOI", "FRANCE TRAVAIL", "CAF ", "ALLOCATION",
+                "RETRAITE", "PENSION", "INDEMNITE", "PRIME ", "URSSAF",
+                "REMBOURSEMENT", "REMB ", "CPAM", "AMELI",
+                # Libelles anglais (Revolut, N26, Wise)
+                "SALARY", "PAYROLL", "REFUND", "REIMBURSEMENT"]
+    regex:
+      - '^VIR(EMENT)?\s+(SEPA\s+)?(RECU|EN VOTRE FAVEUR)'
+
+  # -- LOGEMENT --------------------------------------------------------------
+  - nom: logement_loyer
+    categorie: logement
+    priorite: 95
+    sens: debit
+    mots_cles: ["LOYER", "QUITTANCE", "FONCIA", "NEXITY", "ORPI", "CITYA",
+                "SERGIC", "SQUARE HABITAT", "AGENCE IMMOBIL", "SYNDIC",
+                "CHARGES COPRO", "CREDIT IMMOBILIER", "PRET IMMOBILIER"]
+
+  - nom: logement_energie_assurance
+    categorie: logement
+    priorite: 90
+    sens: debit
+    mots_cles: ["EDF", "ENGIE", "TOTALENERGIES", "TOTAL ENERGIES", "EKWATER",
+                "OHM ENERGIE", "MINT ENERGIE", "VEOLIA", "SUEZ", "SAUR",
+                "EAU DE", "EAUX DE", "ASSURANCE HABITATION", "MAIF", "MACIF",
+                "MATMUT", "GMF", "LUKO", "TAXE HABITATION", "TAXE FONCIERE"]
+
+  # -- EPARGNE ---------------------------------------------------------------
+  # Priorité haute : un virement vers un livret ne doit pas tomber dans "divers".
+  - nom: epargne
+    categorie: epargne
+    priorite: 92
+    mots_cles: ["LIVRET A", "LIVRET JEUNE", "LDDS", "LEP ", "PEL ", "CEL ",
+                "PEA ", "ASSURANCE VIE", "VERSEMENT PROGRAMME", "EPARGNE",
+                "YOMONI", "NALO", "RAMIFY", "LINXEA", "GOODVEST",
+                "BOURSORAMA EPARGNE", "TRADE REPUBLIC", "BOURSE DIRECT"]
+    regex:
+      - 'VIR(EMENT)?\s+.*\b(EPARGNE|LIVRET)\b'
+
+  # -- ALIMENTATION ----------------------------------------------------------
+  - nom: alimentation_courses
+    categorie: alimentation
+    priorite: 85
+    sens: debit
+    mots_cles: ["CARREFOUR", "LECLERC", "INTERMARCHE", "SUPER U", "HYPER U",
+                "U EXPRESS", "AUCHAN", "LIDL", "ALDI", "CASINO", "MONOPRIX",
+                "FRANPRIX", "PICARD", "GRAND FRAIS", "BIOCOOP", "NATURALIA",
+                "LA VIE CLAIRE", "NETTO", "CORA", "SPAR", "G20", "COLRUYT",
+                "PROXI", "VIVAL"]
+
+  - nom: alimentation_commerces
+    categorie: alimentation
+    priorite: 84
+    sens: debit
+    mots_cles: ["BOULANGERIE", "PATISSERIE", "BOUCHERIE", "CHARCUTERIE",
+                "POISSONNERIE", "FROMAGERIE", "PRIMEUR", "EPICERIE",
+                "MARCHE ", "CAVE ", "NICOLAS "]
+
+  # -- TRANSPORT -------------------------------------------------------------
+  - nom: transport_commun
+    categorie: transport
+    priorite: 80
+    sens: debit
+    mots_cles: ["SNCF", "RATP", "NAVIGO", "IDF MOBILITES", "OUIGO", "TRAINLINE",
+                "FLIXBUS", "BLABLACAR", "TRANSDEV", "KEOLIS", "TISSEO",
+                "TCL ", "TAN ", "TBM "]
+
+  - nom: transport_vtc_mobilite
+    categorie: transport
+    priorite: 80
+    sens: debit
+    mots_cles: ["BOLT", "FREENOW", "MARCEL", "TAXI", "VELIB", "LIME",
+                "TIER", "DOTT", "CITIZ", "GETAROUND"]
+    # UBER seul = VTC ; UBER EATS est traité par la règle restauration (priorité < 74)
+    regex:
+      - '\bUBER\b(?!\s*EATS)'
+
+  - nom: transport_voiture
+    categorie: transport
+    priorite: 79
+    sens: debit
+    mots_cles: ["TOTAL ACCESS", "ESSO", "SHELL", "AVIA", "STATION SERVICE",
+                "CARBURANT", "PEAGE", "VINCI AUTOROUTE", "SANEF", "APRR",
+                "COFIROUTE", "PARKING", "INDIGO PARK", "EFFIA", "ONEPARK",
+                "NORAUTO", "FEU VERT", "MIDAS", "SPEEDY", "CONTROLE TECHNIQUE",
+                "ASSURANCE AUTO"]
+
+  # -- ABONNEMENTS -----------------------------------------------------------
+  - nom: abonnements_streaming_logiciels
+    categorie: abonnements
+    priorite: 78
+    sens: debit
+    mots_cles: ["NETFLIX", "SPOTIFY", "DEEZER", "DISNEY", "AMAZON PRIME",
+                "PRIME VIDEO", "CANAL+", "CANALPLUS", "OCS", "MOLOTOV",
+                "YOUTUBE PREMIUM", "AUDIBLE", "APPLE.COM/BILL", "ITUNES",
+                "GOOGLE STORAGE", "GOOGLE ONE", "ICLOUD", "DROPBOX", "ADOBE",
+                "MICROSOFT 365", "OFFICE 365", "NORDVPN", "PROTON",
+                "GITHUB", "NOTION"]
+
+  - nom: abonnements_telecom
+    categorie: abonnements
+    priorite: 78
+    sens: debit
+    mots_cles: ["ORANGE", "SFR", "RED BY SFR", "BOUYGUES TELECOM", "BYTEL",
+                "FREE MOBILE", "FREE HAUT DEBIT", "FREEBOX", "SOSH",
+                "LA POSTE MOBILE", "PRIXTEL", "BBOX", "LIVEBOX"]
+
+  # -- SANTE -----------------------------------------------------------------
+  - nom: sante
+    categorie: sante
+    priorite: 76
+    sens: debit
+    mots_cles: ["PHARMACIE", "DOCTEUR", "CABINET MEDICAL", "LABORATOIRE",
+                "BIOGROUP", "CERBA", "SYNLAB", "DENTAIRE", "DENTISTE",
+                "OPTICIEN", "KRYS", "AFFLELOU", "GRAND OPTICAL", "OPTIC 2000",
+                "HOPITAL", "CLINIQUE", "KINE", "OSTEOPATHE", "RADIOLOGIE",
+                "HARMONIE MUTUELLE", "MGEN", "MUTUELLE", "DOCTOLIB"]
+
+  # -- LOISIRS ---------------------------------------------------------------
+  - nom: loisirs_restauration
+    categorie: loisirs
+    priorite: 74
+    sens: debit
+    mots_cles: ["RESTAURANT", "BRASSERIE", "PIZZERIA", "SUSHI", "BURGER",
+                "MCDONALD", "MC DONALD", "KFC", "SUBWAY", "QUICK",
+                "UBER EATS", "DELIVEROO", "JUST EAT", "FRICHTI",
+                "STARBUCKS", "COLUMBUS CAFE", "BAR ", "PUB ", "TACOS",
+                "CREPERIE", "BISTRO", "TRAITEUR"]
+
+  - nom: loisirs_sorties_sport
+    categorie: loisirs
+    priorite: 73
+    sens: debit
+    mots_cles: ["CINEMA", "UGC", "PATHE", "GAUMONT", "MK2", "CGR ",
+                "THEATRE", "CONCERT", "TICKETMASTER", "BILLETWEB",
+                "MUSEE", "EXPOSITION", "PARC ASTERIX", "DISNEYLAND",
+                "BASIC FIT", "FITNESS PARK", "SALLE DE SPORT", "PISCINE",
+                "STEAM", "PLAYSTATION", "NINTENDO", "XBOX",
+                "CULTURA", "LIBRAIRIE", "GIBERT"]
+
+  # -- SHOPPING --------------------------------------------------------------
+  - nom: shopping
+    categorie: shopping
+    priorite: 70
+    sens: debit
+    mots_cles: ["AMAZON", "AMZN", "ZALANDO", "ZARA", "UNIQLO", "PRIMARK",
+                "KIABI", "CELIO", "JULES", "PIMKIE", "BERSHKA",
+                "SEPHORA", "NOCIBE", "MARIONNAUD", "YVES ROCHER",
+                "IKEA", "LEROY MERLIN", "CASTORAMA", "BRICORAMA", "BRICO DEPOT",
+                "MAISONS DU MONDE", "ACTION ", "GIFI", "NOZ ",
+                "DARTY", "BOULANGER", "FNAC", "CDISCOUNT", "LDLC",
+                "VINTED", "SHEIN", "ASOS", "VEEPEE",
+                "DECATHLON", "INTERSPORT", "GO SPORT", "NIKE", "ADIDAS"]
+
+  # -- DIVERS (impôts, frais bancaires, retraits) ----------------------------
+  - nom: divers_impots_frais
+    categorie: divers
+    priorite: 60
+    sens: debit
+    mots_cles: ["DGFIP", "IMPOT", "TRESOR PUBLIC", "FRAIS BANCAIRE",
+                "COTISATION CARTE", "COMMISSION", "AGIOS", "FRAIS DE TENUE",
+                "AMENDE", "ANTAI", "TIMBRE FISCAL", "LA POSTE"]
+
+  - nom: divers_retraits
+    categorie: divers
+    priorite: 55
+    sens: debit
+    mots_cles: ["RETRAIT DAB", "RETRAIT ESPECES", "RETRAIT AU DISTRIBUTEUR",
+                # Libelles anglais (Revolut, N26, Wise)
+                "CASH WITHDRAWAL", "ATM WITHDRAWAL"]
+    regex:
+      - '^RETRAIT\b'
+
+# ---------------------------------------------------------------------------
+# EXEMPLE - dé-commente et adapte pour créer ta propre règle.
+# Pense à déclarer la catégorie dans config.yaml (categories + budgets).
+#
+#  - nom: restauration_dediee
+#    categorie: restauration
+#    priorite: 200
+#    sens: debit
+#    mots_cles: ["RESTAURANT", "UBER EATS", "DELIVEROO"]
+#    min_montant: 5
+#    max_montant: 200
+# ---------------------------------------------------------------------------

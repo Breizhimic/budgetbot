@@ -1,0 +1,10 @@
+# BudgetBot - dependances (toutes gratuites, aucune API tierce)
+pandas>=2.0
+PyYAML>=6.0
+matplotlib>=3.7
+Flask>=3.0
+
+# Optionnel : classifieur de secours. Si tu ne l'installes pas, BudgetBot
+# fonctionne quand meme (regles + apprentissage seuls) et le signale au demarrage.
+scikit-learn>=1.3
+joblib>=1.3

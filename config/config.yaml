@@ -1,0 +1,158 @@
+# ============================================================================
+#  BudgetBot - configuration principale
+#  100 % local. Aucune donnée n'est envoyée vers un service tiers.
+# ============================================================================
+
+general:
+  devise: "EUR"
+  # Nom de compte utilisé si le CSV ne contient pas de colonne "compte"
+  compte_par_defaut: "compte_courant"
+
+# ---------------------------------------------------------------------------
+# Seuils d'alerte budgétaire (fraction du budget mensuel de la catégorie)
+# ---------------------------------------------------------------------------
+alertes:
+  seuil_warning: 0.80        # 80 % du budget atteint  -> AVERTISSEMENT
+  seuil_alerte: 1.00         # 100 % et au-delà        -> ALERTE
+  projection_activee: true   # projette la fin de mois au rythme actuel (mois en cours)
+  seuil_projection: 1.00     # alerte si la projection dépasse ce ratio
+
+# ---------------------------------------------------------------------------
+# Moteur de catégorisation
+# ---------------------------------------------------------------------------
+categorisation:
+  # En dessous de ce score, l'opération est marquée "à revoir" dans l'interface
+  seuil_revue_manuelle: 0.75
+
+  ml_fallback:
+    actif: true
+    min_exemples: 40         # opérations validées nécessaires avant entraînement
+    min_categories: 3
+    seuil_confiance: 0.65    # en dessous -> "a_classer"
+
+  # Virements entre tes propres comptes (ex. Boursobank -> Revolut).
+  # Un -X sur un compte et un +X sur un AUTRE compte, à quelques jours d'écart,
+  # sont proposés en "virement_interne" : exclus des dépenses ET des revenus.
+  # Ne remplace jamais une catégorie trouvée par une règle ou par tes corrections.
+  virements_internes:
+    actif: true
+    categorie: virement_interne
+    fenetre_jours: 4         # écart maximum entre les deux dates
+    montant_min: 10          # en dessous, une coïncidence est trop probable
+
+# ---------------------------------------------------------------------------
+# Mapping CSV
+# Tout est commenté = détection automatique complète (séparateur, encodage,
+# ligne d'en-tête, colonnes, format de date, séparateur décimal).
+# Décommente uniquement ce que la détection se trompe à deviner.
+# ---------------------------------------------------------------------------
+csv_mapping:
+  # encodage: "utf-8"          # utf-8 | utf-8-sig | cp1252 | latin-1
+  # separateur: ";"
+  # ligne_entete: 0            # index (0-based) de la ligne d'en-tête
+  # format_date: "%d/%m/%Y"
+  # inverser_signe: false      # true si les dépenses sortent en positif
+  # colonnes:
+  #   date: "Date operation"
+  #   libelle: "Libelle"
+  #   montant: "Montant"
+  #   debit: "Debit"           # alternative à "montant"
+  #   credit: "Credit"
+  #   compte: "Compte"
+
+# ---------------------------------------------------------------------------
+# Catégories
+#   type: depense | revenu | epargne | technique
+#   Seules les catégories de type "depense" et "epargne" ont un budget suivi.
+#   L'épargne est hors de l'excédent : seul le gain d'un retrait (au-delà du
+#   capital placé) compte, dans les revenus. capital_initial (épargne) : montant
+#   déjà placé avant le premier relevé, réglable dans l'onglet Réglages.
+#
+#   couleur / couleur_sombre : palette catégorielle validée (séparation des
+#   couleurs vérifiée pour les daltonismes protan/deutan/tritan, sur fond clair
+#   ET sur fond sombre). L'ordre des teintes est le mécanisme de sécurité :
+#   si tu changes une couleur, tu casses potentiellement la lisibilité.
+#   Chaque catégorie garde SA teinte quel que soit son rang dans un graphique.
+#   "divers" et "a_classer" sont volontairement en gris (convention "Autres").
+#   "revenus" utilise une encre verte de texte, jamais un graphique catégoriel.
+# ---------------------------------------------------------------------------
+categories:
+  logement:     { libelle: "Logement",      couleur: "#2a78d6", couleur_sombre: "#3987e5", type: depense }
+  transport:    { libelle: "Transport",     couleur: "#eb6834", couleur_sombre: "#d95926", type: depense }
+  alimentation: { libelle: "Alimentation",  couleur: "#1baf7a", couleur_sombre: "#199e70", type: depense }
+  loisirs:      { libelle: "Loisirs",       couleur: "#eda100", couleur_sombre: "#c98500", type: depense }
+  shopping:     { libelle: "Shopping",      couleur: "#e87ba4", couleur_sombre: "#d55181", type: depense }
+  epargne:      { libelle: "Épargne",       couleur: "#008300", couleur_sombre: "#008300", type: epargne }
+  abonnements:  { libelle: "Abonnements",   couleur: "#4a3aa7", couleur_sombre: "#9085e9", type: depense }
+  sante:        { libelle: "Santé",         couleur: "#e34948", couleur_sombre: "#e66767", type: depense }
+  divers:       { libelle: "Divers",        couleur: "#8a8781", couleur_sombre: "#8a8781", type: depense }
+  revenus:      { libelle: "Revenus",       couleur: "#006300", couleur_sombre: "#0ca30c", type: revenu }
+  # Transfert entre tes comptes : jamais compté comme dépense ni comme revenu.
+  virement_interne: { libelle: "Virement interne", couleur: "#9c9a92", couleur_sombre: "#6f6d66", type: transfert }
+  a_classer:    { libelle: "À classer",     couleur: "#c3c2b7", couleur_sombre: "#52514e", type: technique }
+
+# ---------------------------------------------------------------------------
+# Budgets mensuels par catégorie, dans la devise ci-dessus.
+# Mets null (ou supprime la ligne) pour ne pas suivre de budget sur une catégorie.
+# >>> CE SONT DES VALEURS PLACEHOLDER : remplace-les par les tiennes. <<<
+# ---------------------------------------------------------------------------
+budgets:
+  alimentation: 450
+  logement: 900
+  transport: 150
+  loisirs: 120
+  abonnements: 60
+  sante: 50
+  shopping: 100
+  epargne: 300
+  divers: 80
+
+# ---------------------------------------------------------------------------
+# Rapports
+# ---------------------------------------------------------------------------
+rapport:
+  mois_historique: 6           # profondeur de l'historique dans les graphiques de tendance
+  top_transactions: 8          # nb de plus grosses dépenses listées
+  # Masque les libellés dans le rapport (utile si tu veux le partager/l'imprimer)
+  anonymiser_par_defaut: false
+
+# ---------------------------------------------------------------------------
+# Interface web locale
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Accès depuis l'iPhone via Tailscale
+#
+# BudgetBot n'écoute JAMAIS sur le réseau : même ici, tout reste sur 127.0.0.1.
+# Un second port local est ouvert, réservé à "tailscale serve", qui le publie
+# en HTTPS sur ton tailnet uniquement (pas Internet : ne jamais utiliser funnel).
+#
+# Sur ce port, chaque requête doit porter l'identité Tailscale d'un utilisateur
+# (en-tête ajouté par tailscale serve, impossible à falsifier depuis le réseau).
+# Un appareil taggé ou sans identité est refusé.
+# ---------------------------------------------------------------------------
+acces_distant:
+  actif: true
+  port: 8766                   # port LOCAL vers lequel pointe tailscale serve
+  # Vide = tout utilisateur de ton tailnet. Sinon, liste des logins autorisés.
+  # Publié par : tailscale serve --bg --https=10000 http://127.0.0.1:8766
+  # Retiré par : tailscale serve --https=10000 off
+  utilisateurs_autorises: ["Breizhimic@github"]
+
+# ---------------------------------------------------------------------------
+# Copie hors ligne sur le téléphone (application installée sur l'écran d'accueil)
+#
+# false : le téléphone ne garde AUCUNE page contenant des chiffres.
+# true  : il garde les dernières pages de consultation ouvertes (tableau de bord,
+#         catégories, bilans, comparaisons) et les affiche, datées et en
+#         lecture seule, quand
+#         le PC est éteint. Toute personne qui déverrouille le téléphone peut
+#         alors les voir. Repasser à false les efface à la prochaine visite.
+# Se règle aussi dans l'interface : Réglages > Sur ton téléphone.
+# ---------------------------------------------------------------------------
+mobile:
+  copie_hors_ligne: false
+
+web:
+  host: "127.0.0.1"            # ne JAMAIS mettre 0.0.0.0 : exposerait tes données
+  port: 8765
+  ouvrir_navigateur: true
