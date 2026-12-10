@@ -63,7 +63,7 @@ BudgetBot avant de l'arrêter : un autre programme n'est jamais touché.
 ### Mode fenêtre (dépannage)
 
 `Lancer BudgetBot.bat` démarre BudgetBot dans une fenêtre noire qui affiche tout
-en direct ; la fermer l'arrête. Arrête d'abord le service si il tourne.
+en direct ; la fermer l'arrête. Arrête d'abord le service s'il tourne.
 
 ---
 
